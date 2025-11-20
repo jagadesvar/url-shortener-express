@@ -1,0 +1,156 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>URL Shortener — Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 min-h-screen">
+  <div class="max-w-4xl mx-auto p-6">
+    <header class="flex items-center justify-between mb-6">
+      <h1 class="text-2xl font-bold">URL Shortener</h1>
+      <a href="/healthz" class="text-sm text-slate-600">Health</a>
+    </header>
+
+    <section id="form" class="bg-white p-4 rounded shadow mb-6">
+      <h2 class="font-semibold mb-2">Create short link</h2>
+      <form id="createForm" class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+        <input id="url" placeholder="https://example.com/very/long/url" required class="col-span-2 p-2 border rounded" />
+        <input id="code" placeholder="optional custom code (6-8 chars)" class="p-2 border rounded" />
+        <div class="sm:col-span-3 flex gap-2">
+          <button id="createBtn" class="px-4 py-2 bg-blue-600 text-white rounded">Create</button>
+          <div id="formMsg" class="text-sm text-red-600"></div>
+        </div>
+      </form>
+    </section>
+
+    <section class="bg-white p-4 rounded shadow">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="font-semibold">Links</h2>
+        <input id="q" placeholder="Search code or url" class="p-2 border rounded" />
+      </div>
+
+      <div id="tableWrap" class="overflow-x-auto">
+        <table class="w-full text-left">
+          <thead class="text-slate-500 text-sm">
+            <tr>
+              <th class="p-2">Short</th>
+              <th class="p-2">Target</th>
+              <th class="p-2">Clicks</th>
+              <th class="p-2">Last clicked</th>
+              <th class="p-2">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="linksTbody" class="text-sm"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="text-slate-500 mt-4 hidden">No links yet.</div>
+    </section>
+  </div>
+
+  <script>
+    const qInp = document.getElementById('q');
+    const tbody = document.getElementById('linksTbody');
+    const empty = document.getElementById('empty');
+    const form = document.getElementById('createForm');
+    const urlInp = document.getElementById('url');
+    const codeInp = document.getElementById('code');
+    const msg = document.getElementById('formMsg');
+    const createBtn = document.getElementById('createBtn');
+
+    async function load(q='') {
+      tbody.innerHTML = '';
+      empty.classList.add('hidden');
+      try {
+        const res = await fetch('/api/links' + (q ? '?q=' + encodeURIComponent(q) : ''));
+        const data = await res.json();
+        if (!data || data.length === 0) {
+          empty.classList.remove('hidden');
+          return;
+        }
+        for (const row of data) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="p-2 align-top"><a class="text-blue-600" href="/${row.code}" target="_blank">${row.code}</a></td>
+            <td class="p-2 align-top max-w-xl"><div class="truncate" style="max-width:420px">${row.url}</div></td>
+            <td class="p-2 align-top">${row.clicks}</td>
+            <td class="p-2 align-top">${row.last_clicked ? new Date(row.last_clicked).toLocaleString() : 'Never'}</td>
+            <td class="p-2 align-top">
+              <button data-code="${row.code}" class="deleteBtn px-2 py-1 border rounded mr-2">Delete</button>
+              <a class="px-2 py-1 border rounded" href="/code/${row.code}">Stats</a>
+            </td>
+          `;
+          tbody.appendChild(tr);
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      msg.textContent = '';
+      createBtn.disabled = true;
+      const payload = { url: urlInp.value.trim() };
+      if (codeInp.value.trim()) payload.code = codeInp.value.trim();
+
+      if (!payload.url) {
+        msg.textContent = 'URL is required';
+        createBtn.disabled = false;
+        return;
+      }
+      if (payload.code && !/^[A-Za-z0-9]{6,8}$/.test(payload.code)) {
+        msg.textContent = 'Code must be 6-8 letters/numbers';
+        createBtn.disabled = false;
+        return;
+      }
+
+      try {
+        const r = await fetch('/api/links', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        if (r.status === 409) {
+          msg.textContent = 'Code already exists';
+        } else if (!r.ok) {
+          const j = await r.json().catch(()=>({}));
+          msg.textContent = j.error || 'Failed to create';
+        } else {
+          urlInp.value = '';
+          codeInp.value = '';
+          await load(qInp.value.trim());
+          msg.textContent = 'Created!';
+          setTimeout(()=> msg.textContent = '', 2000);
+        }
+      } catch (e) {
+        msg.textContent = 'Network error';
+      } finally {
+        createBtn.disabled = false;
+      }
+    });
+
+    qInp.addEventListener('input', () => {
+      setTimeout(()=> load(qInp.value.trim()), 250);
+    });
+
+    document.addEventListener('click', async (e) => {
+      if (e.target.matches('.deleteBtn')) {
+        if (!confirm('Delete this link?')) return;
+        const code = e.target.dataset.code;
+        try {
+          const r = await fetch('/api/links/' + encodeURIComponent(code), { method: 'DELETE' });
+          if (r.status === 204) {
+            await load(qInp.value.trim());
+          } else {
+            alert('Delete failed');
+          }
+        } catch (err) { alert('Network error'); }
+      }
+    });
+
+    load();
+  </script>
+</body>
+</html>

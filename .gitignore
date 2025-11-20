@@ -1,0 +1,33 @@
+# Node modules
+node_modules/
+
+# Environment variables
+.env
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+logs
+*.log
+log.txt
+
+# Build output (if any)
+dist/
+build/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Dependency directories
+.pnp/
+.pnp.js
+
+# Editor folders
+.vscode/
+.idea/
+
+# Node lock files (optional to ignore)
+package-lock.json

@@ -1,0 +1,46 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Stats</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-50 p-6">
+  <div class="max-w-3xl mx-auto bg-white p-6 rounded shadow">
+    <a href="/">← Dashboard</a>
+    <h1 id="title" class="text-2xl font-bold mt-4">Stats</h1>
+
+    <div id="content" class="mt-4">
+      Loading...
+    </div>
+  </div>
+
+  <script>
+    const path = window.location.pathname;
+    const parts = path.split('/');
+    const code = parts[2];
+    async function load() {
+      const c = document.getElementById('content');
+      try {
+        const r = await fetch('/api/links/' + encodeURIComponent(code));
+        if (r.status === 404) {
+          c.innerHTML = '<div class="text-red-600">Not found</div>';
+          return;
+        }
+        const j = await r.json();
+        c.innerHTML = `
+          <div><strong>Short:</strong> <a class="text-blue-600" href="${window.location.origin}/${j.code}">${window.location.origin}/${j.code}</a></div>
+          <div class="mt-2"><strong>Target:</strong> <a href="${j.url}" class="break-all">${j.url}</a></div>
+          <div class="mt-2"><strong>Total clicks:</strong> ${j.clicks}</div>
+          <div class="mt-2"><strong>Last clicked:</strong> ${j.last_clicked ? new Date(j.last_clicked).toLocaleString() : 'Never'}</div>
+          <div class="mt-2"><strong>Created:</strong> ${new Date(j.created_at).toLocaleString()}</div>
+        `;
+      } catch (e) {
+        c.innerHTML = '<div class="text-red-600">Network error</div>';
+      }
+    }
+    load();
+  </script>
+</body>
+</html>
